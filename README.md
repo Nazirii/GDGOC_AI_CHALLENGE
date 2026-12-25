@@ -1,59 +1,74 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# AI CV Screening API
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Backend of an app that helps recruiters screen CVs: it proposes the skills a job needs, scores each uploaded CV against them with quoted evidence, and compares candidates.
 
-## About Laravel
+**Team (GDGoC UGM):** Muhammad Adib Naziri and Radishta
+**My role:** this backend, and features of the [web interface](https://github.com/Nazirii/ai-cv-screening-frontend)
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Features
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- Job postings with required and optional skills, each with a level
+- Skill suggestions generated from the job description, which the recruiter can edit
+- PDF CV upload, text extraction, and evaluation against the job's skills
+- Score from 0 to 100 with quoted evidence, confidence, missing skills, and red flags
+- Comparison of 2 to 4 candidates with ranking and interview questions
+- Candidate status tracking and re-evaluation
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## How a CV is evaluated
 
-## Learning Laravel
+```mermaid
+sequenceDiagram
+  autonumber
+  actor R as Recruiter
+  participant A as Laravel API
+  participant G as Gemini
+  participant D as Database
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
+  rect rgba(128, 128, 128, 0.12)
+    Note over R,D: Set up the job
+    R->>A: job title and description
+    A->>G: ask for required skills
+    G-->>A: skills with level definitions
+    R->>A: review and save skills
+    A->>D: store
+  end
+  R->>A: upload CV (PDF)
+  A->>A: extract text
+  A->>G: CV, skills, and scoring rubric
+  G-->>A: JSON with evidence, gaps, and score
+  A->>D: store evaluation
+  A-->>R: candidate report
+```
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+## Main decisions
 
-## Laravel Sponsors
+| Decision | Reason |
+|---|---|
+| Recruiter reviews generated skills | the model's suggestions are not used blindly |
+| Rubric with level criteria and point rules in the prompt | more consistent and stricter scores |
+| Evidence must be quoted from the CV | a recruiter can check each score |
+| JSON response mode | results can be stored and displayed directly |
+| Low temperature (0.2) for evaluation | less variation between runs |
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Tech stack
 
-### Premium Partners
+Laravel 12, PHP 8.4, Gemini 2.5 Flash, pdftotext.
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+## Run locally
 
-## Contributing
+Requires PHP 8.4, Composer, pdftotext, and a Gemini API key.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+```bash
+cp .env.example .env          # set GEMINI_API_KEY
+composer install
+php artisan key:generate
+php artisan migrate           # SQLite by default
+php artisan serve --port=3001
+```
 
-## Code of Conduct
+## Limitations
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+- The `pdftotext` path is set for Windows in `app/Services/CandidateService.php`.
+- The API has no login, and uploaded CVs are stored on the public disk.
+- Scoring is done by the model; its accuracy and fairness have not been measured.
+- No tests beyond the framework examples.
